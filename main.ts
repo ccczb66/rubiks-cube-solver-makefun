@@ -2,10 +2,13 @@
 // Written from scratch: cubie model, move tables and pruning tables are all
 // derived at runtime from 3D geometry + BFS. No copied solver code, no deps.
 // Usage: node main.ts [cube.txt]   (defaults to ./cube.txt)
+//   or, grader batch mode: MAKEFUN_INPUT_DIR=<dir with i001/cube.txt ...>
+//   MAKEFUN_OUTPUT_DIR=<dir> node main.ts  -> <out>/<id>/solution.txt each.
 // Input: 54 letters, Kociemba facelet order U,R,F,D,L,B.
 // Output: one line of space-separated moves in half-turn metric, e.g. "U R2 F'".
 import * as fs from "node:fs";
 import * as path from "node:path";
+import { mkdirSync, readdirSync, writeFileSync } from "node:fs";
 
 // ---------------------------------------------------------------- geometry
 type Vec = [number, number, number];
@@ -431,7 +434,9 @@ function dfs1(depth: number, maxDepth: number, twist: number, flip: number, slic
 
 let INIT_CUBIE: Cubie;
 function solve(cubie: Cubie): number[] | null {
+  // Fresh state per cube: the solver is run once per instance in a set.
   INIT_CUBIE = cubie;
+  bestMoves = null; bestLen = Infinity; nodes = 0; aborted = false; foundDepth2 = 0;
   const t0 = twistIdx(cubie.co);
   const f0 = flipIdx(cubie.eo);
   const s0 = sliceIdx(cubie.ep);
@@ -464,6 +469,38 @@ function readCube(): string {
 function main(): void {
   const t0 = Date.now();
   const cpu0 = process.cpuUsage();
+  // Grader protocol (kit RULES.txt): one run answers a whole set of 10.
+  // Each instance's cube is at <MAKEFUN_INPUT_DIR>/<id>/cube.txt and the
+  // answer goes to <MAKEFUN_OUTPUT_DIR>/<id>/solution.txt. Defaults are
+  // /input and /output. Without an input dir, fall back to the single-cube
+  // mode (argv / ./cube.txt / /bot/cube.txt -> stdout) used by test.mjs.
+  const inputDir = process.env.MAKEFUN_INPUT_DIR;
+  const outputDir = process.env.MAKEFUN_OUTPUT_DIR ?? "/output";
+  let ids: string[] = [];
+  if (inputDir) {
+    try {
+      ids = readdirSync(inputDir).sort().filter((id) => {
+        try { return fs.statSync(path.join(inputDir, id, "cube.txt")).isFile(); } catch { return false; }
+      });
+    } catch { ids = []; }
+  }
+  if (ids.length > 0) {
+    buildTables();
+    const cpu1 = process.cpuUsage();
+    console.error(`tables: ${Date.now() - t0}ms cpu=${((cpu1.user - cpu0.user) / 1000).toFixed(0)}ms`);
+    for (const id of ids) {
+      const s = fs.readFileSync(path.join(inputDir!, id, "cube.txt"), "utf8").replace(/\s+/g, "");
+      if (!/^[URFDLB]{54}$/.test(s)) throw new Error(`${id}/cube.txt names no cube`);
+      const t1 = Date.now();
+      const sol = solve(faceletsToCubie(s));
+      if (!sol) { console.error(`${id}: no solution found within budget`); process.exit(1); }
+      const line = sol.map((m) => MOVE_NAME[m]).join(" ");
+      mkdirSync(path.join(outputDir, id), { recursive: true });
+      writeFileSync(path.join(outputDir, id, "solution.txt"), line + "\n");
+      console.error(`${id}: len=${sol.length} ${Date.now() - t1}ms`);
+    }
+    return;
+  }
   const s = readCube();
   const cubie = faceletsToCubie(s);
   buildTables();
