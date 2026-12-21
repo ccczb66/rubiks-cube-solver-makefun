@@ -69,3 +69,14 @@ CPU times above are the meaningful figures.
 - `test.mjs` — test harness (scramble generation + verification)
 - `package.json` — `{"type": "module"}` so Node runs the `.ts` as ESM
 - `README.md` — this file
+
+## Updates
+
+- **2026-12-21 — junction simplification** (`main.ts`, mirrored in `rubiks-2026/main.ts`).
+  Phase 2 could start with the same face that ends phase 1 (`dfs2` is entered with
+  `lastFace = -1`), leaving a redundant pair such as `U U2` (→ `U'`) or `U U'` (→ nothing)
+  in the concatenated sequence. `simplify()` now folds adjacent same-face quarter turns
+  (powers add mod 4; 0 drops the pair) — an exact group identity, so solutions stay correct
+  and are never longer; a shorter `bestLen` also tightens the `bestLen - 1 - depth1` bound
+  used at later phase-1 depths. Tables, pruning, search order and node budget unchanged.
+  The results table above predates this change; re-run `node test.mjs 10` to re-measure.
