@@ -373,6 +373,26 @@ function applyMove(c: Cubie, m: number): Cubie {
   return { cp, co, ep, eo };
 }
 
+// Collapse adjacent turns of the same face. Only the phase-1/phase-2
+// junction can produce them (each phase already forbids repeating a face),
+// e.g. U U -> U2, U U2 -> U', U U' -> nothing. A face's quarter turns add
+// modulo 4, so the rewritten sequence applies the exact same permutation of
+// the cube while never being longer than the original.
+function simplify(moves: number[]): number[] {
+  const out: number[] = [];
+  for (const m of moves) {
+    const prev = out.length > 0 ? out[out.length - 1] : -1;
+    if (prev >= 0 && MOVE_FACE[prev] === MOVE_FACE[m]) {
+      const q = ((MOVE_POWER[prev] + 1) + (MOVE_POWER[m] + 1)) % 4; // quarter turns, 0..3
+      out.pop();
+      if (q !== 0) out.push(MOVE_FACE[m] * 3 + (q - 1));
+    } else {
+      out.push(m);
+    }
+  }
+  return out;
+}
+
 function dfs2(depth: number, maxDepth: number, cp: number, ep: number, sp: number, lastFace: number, lastAxis: number): boolean {
   if (++nodes > NODE_BUDGET) { aborted = true; return false; }
   const h = h2(cp, ep, sp);
@@ -396,7 +416,7 @@ function tryPhase2(depth1: number, cp: number, ep: number, sp: number): boolean 
   if (h > limMax) return false;
   for (let lim = h; lim <= limMax; lim++) {
     if (dfs2(0, lim, cp, ep, sp, -1, -1)) {
-      bestMoves = path1.slice(0, depth1).concat(path2.slice(0, foundDepth2));
+      bestMoves = simplify(path1.slice(0, depth1).concat(path2.slice(0, foundDepth2)));
       bestLen = bestMoves.length;
       return true;
     }
