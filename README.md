@@ -35,8 +35,8 @@ runs under Node 22/24 type stripping with nothing installed.
    remaining permutation. Pruning is `max(cornerPerm×slicePerm,
    edgePerm×slicePerm)` (967,680 entries each).
 4. Both phases are IDA* with deterministic move order. For each phase-1
-   depth (up to 12) phase-1 solutions are enumerated (up to 5,000 per
-   depth, 15M node budget) and each is finished with a minimal phase-2
+   depth (up to 12) phase-1 solutions are enumerated (up to 50,000 per
+   depth, 60M node budget) and each is finished with a minimal phase-2
    search; the shortest total is returned. Same input → same output (no
    clock, no randomness; node budget only).
 
@@ -54,12 +54,11 @@ Results on the seeded 10-cube set (avg scramble 17.1 moves):
 
 | run | solved | avg length | min–max | cost (CPU) |
 |-----|--------|-----------|---------|-----------|
-| cap 200 sols/depth | 10/10 | 20.9 | 18–22 | ~0.1 s search/cube |
-| **final: 15M nodes, 5,000 sols/depth** | **10/10** | **20.5** | **18–22** | **~0.5 s search/cube avg (max 1.4 s), ~1.2 s table build per run** |
+| early exit, 15M / 5,000 | 10/10 | 20.3 | 18–22 | ~0.5 s search/cube |
+| **final: full enum, 60M / 50,000** | **10/10** | **19.2** | **18–20** | **~0.7 s search/cube avg (max 1.4 s), ~1.1 s table build per run** |
 
-Lengths per cube (final run): 21, 20, 20, 22, 20, 22, 21, 19, 22, 18.
-Total search CPU for the 10-cube set ≈ 5.1 s; estimated whole-set CPU
-(table build + search + startup) ≈ 20 s, inside the 60 s limit.
+Lengths per cube (final run): see updates below for full 40-cube stats.
+Total search CPU for the 10-cube set is well inside the 60 s limit.
 Wall-clock timings in this sandbox are ~10× inflated by CPU throttling;
 CPU times above are the meaningful figures.
 
