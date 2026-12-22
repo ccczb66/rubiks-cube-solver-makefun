@@ -79,4 +79,21 @@ CPU times above are the meaningful figures.
   (powers add mod 4; 0 drops the pair) — an exact group identity, so solutions stay correct
   and are never longer; a shorter `bestLen` also tightens the `bestLen - 1 - depth1` bound
   used at later phase-1 depths. Tables, pruning, search order and node budget unchanged.
-  The results table above predates this change; re-run `node test.mjs 10` to re-measure.
+  Measured on the seeded 10-cube set: avg 20.5 -> 20.3 moves (10/10 solved).
+
+- **2026-12-22 — full phase-1 enumeration, larger budget** (`main.ts`, mirrored in `rubiks-2026/main.ts`).
+  `dfs1` used to unwind on the *first* phase-1 solution that improved `bestLen`, so each phase-1 depth
+  kept only the first improvement in move order. It now keeps enumerating every phase-1 solution at depth
+  `d1` (up to 50,000 per depth) and keeps the best total; `tryPhase2` already bounds phase 2 by
+  `bestLen - 1 - d1`, so the bound tightens as soon as a better solution is found. Node budget raised
+  15M -> 60M (deterministic node count; if it trips mid-depth the best solution found so far is valid
+  and is returned). Search order, move tables and pruning are unchanged.
+
+  Measured on this machine (Linux, Node 22.24), seeded `test.mjs` sets:
+
+  | set | early exit, 15M / 5,000 | full enumeration, 60M / 50,000 |
+  |-----|-------------------------|-------------------------------|
+  | `test.mjs 10` (avg scramble 17.1) | 10/10, avg 20.3, 18–22, ~11.6 s total wall | 10/10, avg **19.2**, 18–20, ~18 s total wall incl. ~1.1 s table build per run |
+  | `test.mjs 40` (avg scramble 17.0) | 40/40, avg 19.9, 14–22 | 40/40, avg **18.9**, 12–21 |
+
+  Per-cube search stays ≤ ~1.4 s (≈0.7 s avg); in batch mode the tables are built once.

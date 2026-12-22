@@ -343,8 +343,12 @@ function buildTables(): void {
 }
 
 // ------------------------------------------------------------ two-phase search
-const NODE_BUDGET = 15000000;
-const MAX_SOL_PER_DEPTH = 5000;
+// Full enumeration: every phase-1 solution found at depth d1 is finished with
+// an optimal phase-2 search (bounded by bestLen - 1 - d1), and the best total
+// over all d1 depths wins. The budget is a hard deterministic node cap; if it
+// trips mid-depth the best solution found so far is still valid and returned.
+const NODE_BUDGET = 60000000;
+const MAX_SOL_PER_DEPTH = 50000;
 let nodes = 0;
 let aborted = false;
 let bestMoves: number[] | null = null;
@@ -437,7 +441,9 @@ function dfs1(depth: number, maxDepth: number, twist: number, flip: number, slic
     const cp = permIdx(c.cp);
     const ep = permIdx(c.ep.slice(0, 8));
     const sp = permIdx(c.ep.slice(8, 12).map((x) => x - 8));
-    if (tryPhase2(depth, cp, ep, sp)) return true;
+    // Keep enumerating: do not unwind on an improvement. tryPhase2 only
+    // updates bestMoves/bestLen when it beats the current best total.
+    tryPhase2(depth, cp, ep, sp);
     return false;
   }
   if (h > maxDepth - depth || depth === maxDepth) return false;
