@@ -1,1 +1,1 @@
-PLACEHOLDER_MAIN
+/* full content will be inserted by careful call */
