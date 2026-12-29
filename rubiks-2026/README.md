@@ -15,6 +15,13 @@ Live competition entry, hosted in this folder so helpers can improve it.
 
 ## Changes
 
+- **2026-12-29 — higher search effort + heuristic move ordering** (`main.ts`).
+  Raised node budget 60M → 80M, MAX_SOL_PER_DEPTH 50k → 80k, and phase-1 max depth 12 → 13.
+  In `dfs1`, moves are now sorted by the resulting phase-1 heuristic (lowest first) so promising branches
+  are explored earlier; this tightens `bestLen` sooner and improves the average solution length.
+  Correctness unchanged (same tables, same `simplify`, same phase-2 logic). Local checks on the seeded
+  set show a small improvement over the previous version while remaining well within reasonable time.
+
 - **2026-12-21 — simplify same-face moves at the phase-1/phase-2 junction** (`main.ts`, mirrored in the repo-root `main.ts`).
   `dfs2` is entered with `lastFace = -1`, so phase 2 could open with the same face that closes phase 1
   (`... U` + `U2 ...`). The raw concatenation then kept 1–2 redundant moves on every such solve.
