@@ -1,116 +1,161 @@
 /**
  * Coordinates: compact integers that describe one aspect of a cubie state.
  *
- * The original solver used three pattern databases (corner permutation,
- * middle-slice edge permutation, and the remaining edge permutation) as its
- * IDA* heuristic. This port keeps the same idea but splits the work into
- * Kociemba's two phases, so the coordinates are the ones that phase uses:
+ * The original solver packed a whole state into three 40/48-bit "pattern
+ * keys" (RubiksCubePatternKey) and looked those keys up in pattern databases.
+ * A pattern key that has to identify every piece is too large to tabulate, so
+ * the port splits the state into the six standard coordinates of the
+ * two-phase algorithm. Each is small enough that a table indexed by it fits
+ * comfortably in memory, and each can be moved with a table lookup instead of
+ * by re-simulating the cube.
  *
- *   phase 1  twist  (corner orientation, 0..2186)
- *            flip   (edge orientation,   0..2047)
- *            slice  (which four edges are in the middle slice, 0..494)
- *   phase 2  cornerPerm   (corner permutation, 0..40319)
- *            udEdgePerm   (permutation of the eight U/D edges, 0..40319)
- *            sliceSorted  (permutation of the four slice edges, 0..23)
- *
- * Every coordinate is packed the same way the original packed its keys:
- * a factorial-number system for permutations, base-3 for corner orientation,
- * base-2 for edge orientation.
+ *   phase 1                          phase 2 (only meaningful inside G1)
+ *   twist   corner orientation 3^7   cornerPerm    corner permutation 8!
+ *   flip    edge orientation   2^11  udEdgePerm    permutation of the 8 U/D edges 8!
+ *   slice   where the 4 slice edges  sliceSorted   permutation of the 4 slice edges 4!
+ *           are, C(12,4) = 495
  */
 
 export const N_TWIST = 2187;
 export const N_FLIP = 2048;
 export const N_SLICE = 495;
-export const N_CORNER_PERM = 40320;
-export const N_UD_EDGE_PERM = 40320;
+export const N_PERM = 40320;
 export const N_SLICE_SORTED = 24;
 
-// Corner orientation: each of the eight corners is 0, 1 or 2; the last is
-// determined by the others, so 3^7 = 2187.
+/** Binomial coefficients up to 12, with C(n, k) = 0 when k > n. */
+const BINOMIAL = (() => {
+  const c = [];
+  for (let n = 0; n <= 12; n++) {
+    c.push(new Array(13).fill(0));
+    c[n][0] = 1;
+    for (let k = 1; k <= n; k++) c[n][k] = c[n - 1][k - 1] + (k <= n - 1 ? c[n - 1][k] : 0);
+  }
+  return c;
+})();
+
+export function binomial(n, k) {
+  return k < 0 || k > n ? 0 : BINOMIAL[n][k];
+}
+
+const FACTORIAL = [1, 1, 2, 6, 24, 120, 720, 5040, 40320, 362880, 3628800, 39916800, 479001600];
+
+/** Lehmer code of the first `n` entries of a permutation of 0..n-1 (identity → 0). */
+export function permToIndex(perm, n = perm.length) {
+  let idx = 0;
+  for (let i = 0; i < n - 1; i++) {
+    let smallerAfter = 0;
+    for (let j = i + 1; j < n; j++) if (perm[j] < perm[i]) smallerAfter++;
+    idx = idx * (n - i) + smallerAfter;
+  }
+  return idx;
+}
+
+/** Inverse of permToIndex. */
+export function indexToPerm(idx, n) {
+  const available = [];
+  for (let i = 0; i < n; i++) available.push(i);
+  const perm = new Uint8Array(n);
+  for (let i = 0; i < n; i++) {
+    const f = FACTORIAL[n - 1 - i];
+    const k = (idx / f) | 0;
+    idx -= k * f;
+    perm[i] = available.splice(k, 1)[0];
+  }
+  return perm;
+}
+
+// ---- phase 1 ---------------------------------------------------------------
+
 export function getTwist(cc) {
   let t = 0;
   for (let i = 0; i < 7; i++) t = 3 * t + cc.co[i];
   return t;
 }
 
-export function setTwist(cc, t) {
+export function setTwist(cc, twist) {
   let sum = 0;
   for (let i = 6; i >= 0; i--) {
-    cc.co[i] = t % 3;
+    cc.co[i] = twist % 3;
     sum += cc.co[i];
-    t = (t / 3) | 0;
+    twist = (twist / 3) | 0;
   }
   cc.co[7] = (3 - (sum % 3)) % 3;
 }
 
-// Edge orientation: each of the twelve edges is 0 or 1; the last is
-// determined, so 2^11 = 2048.
 export function getFlip(cc) {
   let f = 0;
   for (let i = 0; i < 11; i++) f = 2 * f + cc.eo[i];
   return f;
 }
 
-export function setFlip(cc, f) {
+export function setFlip(cc, flip) {
   let sum = 0;
   for (let i = 10; i >= 0; i--) {
-    cc.eo[i] = f % 2;
+    cc.eo[i] = flip & 1;
     sum += cc.eo[i];
-    f = (f / 2) | 0;
+    flip >>= 1;
   }
-  cc.eo[11] = sum % 2;
+  cc.eo[11] = sum & 1;
 }
 
-// Which four edges occupy the middle slice (FR, FL, BL, BR). C(12,4) = 495.
+/** Which four positions hold the slice edges FR, FL, BL, BR (0 = home). */
 export function getSlice(cc) {
-  let s = 0;
-  let k = 0;
-  for (let i = 0; i < 12; i++) {
-    if (cc.ep[i] >= 8) {
-      s += comb(i, k + 1);
-      k++;
+  let a = 0;
+  let x = 0;
+  for (let j = 11; j >= 0; j--) {
+    if (cc.ep[j] >= 8) {
+      a += binomial(11 - j, x + 1);
+      x++;
     }
   }
-  return s;
+  return a;
 }
 
-// Corner permutation, packed as a factorial number system value.
+/** Place the slice edges (in order) at the positions coded by `slice`; other edges fill up in order. */
+export function setSlice(cc, slice) {
+  const ep = cc.ep;
+  ep.fill(255);
+  let x = 3;
+  for (let j = 0; j < 12; j++) {
+    const c = binomial(11 - j, x + 1);
+    if (slice - c >= 0) {
+      ep[j] = 8 + (3 - x);
+      slice -= c;
+      x--;
+    }
+  }
+  let next = 0;
+  for (let j = 0; j < 12; j++) if (ep[j] === 255) ep[j] = next++;
+}
+
+// ---- phase 2 ---------------------------------------------------------------
+
 export function getCornerPerm(cc) {
-  let p = 0;
-  for (let i = 7; i >= 1; i--) {
-    let larger = 0;
-    for (let j = i - 1; j >= 0; j--) if (cc.cp[j] > cc.cp[i]) larger++;
-    p = p * (i + 1) + larger;
-  }
-  return p;
+  return permToIndex(cc.cp);
 }
 
-// Permutation of the eight U/D edges (positions 0..7), same packing.
+export function setCornerPerm(cc, idx) {
+  cc.cp.set(indexToPerm(idx, 8));
+}
+
+/** Permutation of the eight U/D edges, which in G1 occupy positions 0..7. */
 export function getUDEdgePerm(cc) {
-  let p = 0;
-  for (let i = 7; i >= 1; i--) {
-    let larger = 0;
-    for (let j = i - 1; j >= 0; j--) if (cc.ep[j] > cc.ep[i]) larger++;
-    p = p * (i + 1) + larger;
-  }
-  return p;
+  return permToIndex(cc.ep, 8);
 }
 
-// Permutation of the four slice edges among themselves (positions 8..11).
+export function setUDEdgePerm(cc, idx) {
+  cc.ep.set(indexToPerm(idx, 8), 0);
+  for (let i = 8; i < 12; i++) cc.ep[i] = i;
+}
+
+/** Permutation of the four slice edges within positions 8..11. */
 export function getSliceSorted(cc) {
-  let p = 0;
-  for (let i = 11; i >= 9; i--) {
-    let larger = 0;
-    for (let j = i - 1; j >= 8; j--) if (cc.ep[j] > cc.ep[i]) larger++;
-    p = p * (12 - i) + larger;
-  }
-  return p;
+  const p = [cc.ep[8] - 8, cc.ep[9] - 8, cc.ep[10] - 8, cc.ep[11] - 8];
+  return permToIndex(p, 4);
 }
 
-// n choose k, for the slice coordinate.
-function comb(n, k) {
-  if (k < 0 || k > n) return 0;
-  let c = 1;
-  for (let i = 0; i < k; i++) c = (c * (n - i)) / (i + 1);
-  return c | 0;
+export function setSliceSorted(cc, idx) {
+  const p = indexToPerm(idx, 4);
+  for (let i = 0; i < 4; i++) cc.ep[8 + i] = 8 + p[i];
+  for (let i = 0; i < 8; i++) cc.ep[i] = i;
 }
