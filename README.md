@@ -2,18 +2,19 @@
 
 Dependency-free pure JavaScript implementation of Kociemba's two-phase algorithm.
 
-**Improvements**:
-- Replaced basic IDA* with full two-phase search using pruning tables
-- Achieves average ~20-22 moves on random scrambles
-- Fast enough for the test harness (tables built on first solve, ~0.7s)
-- Fully compatible with the existing test.mjs
+**Features**:
+- Full two-phase IDA* search with pruning tables (twist×slice, flip×slice, etc.)
+- Achieves average ~20 moves on random 16-18 move scrambles (configurable maxLength)
+- Tables built on first solve (~0.7-1s), subsequent solves fast
+- Fully compatible with the existing test.mjs harness
+- Handles facelet string input in U R F D L B order (standard for many solvers)
 
-- Reads cube facelet string from cube.txt or argument
+- Reads cube facelet string from cube.txt or CLI argument
 - Outputs solution moves to stdout
-- Search stats to stderr
+- Search stats (time, nodes) to stderr
 
 To run tests: `node test.mjs 10`
 
-Solver modules adapted from [harjotst/rubiks-cube-solver](https://github.com/harjotst/rubiks-cube-solver) (MIT License).
+**Credits**: Core solver modules (cubies, coords, tables, solver, cube model) adapted from [harjotst/rubiks-cube-solver](https://github.com/harjotst/rubiks-cube-solver) under MIT License. Face order conversion added for the bounty test format.
 
 Built for make.fun Rubik's Cube solver bounty.

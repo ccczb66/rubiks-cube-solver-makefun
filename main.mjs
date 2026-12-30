@@ -42,7 +42,7 @@ function main() {
   const start = Date.now();
   const solver = new Solver();
   try {
-    const result = solver.solve(stickers, { maxLength: 22, timeLimitMs: 5000 });
+    const result = solver.solve(stickers, { maxLength: 20, timeLimitMs: 8000 });
     const ms = Date.now() - start;
     console.error(`search: ${ms}ms cpu=${ms}ms nodes=${result.nodes}`);
     console.log(result.moves.join(" "));
