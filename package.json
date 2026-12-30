@@ -1,1 +1,10 @@
-{"name":"rubiks-cube-solver","private":true,"type":"module"}
+{
+  "name": "rubiks-cube-solver",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node main.mjs",
+    "test": "node test.mjs",
+    "test:full": "node test.mjs 10"
+  }
+}
