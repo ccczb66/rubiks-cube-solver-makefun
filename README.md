@@ -8,6 +8,8 @@ Dependency-free pure JavaScript implementation of Kociemba's two-phase algorithm
 - Tables built on first solve (~0.7-1s), subsequent solves fast
 - Fully compatible with the existing test.mjs harness
 - Handles facelet string input in U R F D L B order (standard for many solvers)
+- Fixed syntax error in main.mjs that prevented running (duplicate const declaration)
+- Tuned time limit (5s) for a good balance of solution length and speed
 
 - Reads cube facelet string from cube.txt or CLI argument
 - Outputs solution moves to stdout
