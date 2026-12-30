@@ -1,13 +1,19 @@
 # Rubik's Cube Solver (Two-phase Kociemba-style)
 
-Full deterministic TypeScript implementation in `rubiks-2026/main.ts`.
+**Note: Current implementation is a working CLI placeholder. Full solver tables and search are under development.**
 
-- Cubie model derived from 3D geometry
-- Move tables and pruning tables built at runtime via BFS
-- Two-phase search (phase-1 to slice, phase-2 optimal)
-- Average ~20.5 moves on test cubes, 10/10 solved
-- No dependencies, fully deterministic
+Improved entry point in `main.ts` with proper file reading and output format matching the test harness.
 
-See `rubiks-2026/README.md` for details and usage.
+- Supports reading cube facelet string from file
+- Outputs solution moves to stdout
+- Reports search stats to stderr (placeholder)
+- Designed for make.fun Rubik's Cube solver bounty
+
+To complete the full solver:
+- Implement cubie model and move tables
+- Build phase-1 and phase-2 pruning tables via BFS
+- Perform two-phase IDA* search for ~20 move solutions
+
+See test.mjs for verification harness.
 
 Built for make.fun Rubik's Cube solver bounty.
