@@ -1,4 +1,4 @@
-// Test harness: generates random 16-18-move scrambles, runs main.ts per cube,
+// Test harness: generates random 16-18-move scrambles, runs main.mjs per cube,
 // verifies each returned solution really solves the cube (independent facelet
 // mover), and reports length + time per cube. Usage: node test.mjs [n]
 import { execFile } from "node:child_process";
@@ -8,7 +8,7 @@ import * as path from "node:path";
 import { promisify } from "node:util";
 
 const execFileP = promisify(execFile);
-const SOLVER = path.join(import.meta.dirname, "main.ts");
+const SOLVER = path.join(import.meta.dirname, "main.mjs");
 const SOLVED = "UUUUUUUUURRRRRRRRRFFFFFFFFFDDDDDDDDDLLLLLLLLLBBBBBBBBB";
 const FACES = ["U", "R", "F", "D", "L", "B"];
 const FACE_AXIS = [1, 0, 2, 1, 0, 2];
