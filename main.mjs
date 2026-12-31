@@ -1,6 +1,6 @@
 // Improved Rubik's Cube solver using two-phase Kociemba algorithm
 // Adapted from harjotst/rubiks-cube-solver (MIT License)
-// Improvements: table caching, better CLI, more flexible input
+// Improvements: table caching, better CLI, more flexible input, better defaults for shorter solutions
 import * as fs from 'fs';
 import { Solver } from './solver.js';
 import { getTables } from './tables-cache.js';
@@ -30,7 +30,7 @@ function userToSolverStickers(userStr) {
 }
 
 function parseArgs(argv) {
-  const opts = { maxLength: 20, timeLimitMs: 5000, file: null, cube: null, verbose: false };
+  const opts = { maxLength: 18, timeLimitMs: 10000, file: null, cube: null, verbose: false };
   for (let i = 2; i < argv.length; i++) {
     const a = argv[i];
     if (a === '--max' || a === '-m') opts.maxLength = Number(argv[++i]);
@@ -39,8 +39,8 @@ function parseArgs(argv) {
     else if (a === '--help' || a === '-h') {
       console.log(`Usage: node main.mjs [options] [cube.txt | cubeString]
 Options:
-  -m, --max N     stop at solutions of length <= N (default 20)
-  -t, --time MS   time limit in ms (default 5000)
+  -m, --max N     stop at solutions of length <= N (default 18)
+  -t, --time MS   time limit in ms (default 10000)
   -v, --verbose   log when better solutions are found
   -h, --help      show this help
 If argument is a 54-char string it is used as the cube; otherwise treated as filename.`);
