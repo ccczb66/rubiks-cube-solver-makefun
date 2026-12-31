@@ -4,7 +4,7 @@
  * IDA* for both phases. Fully deterministic, integer only.
  */
 import { CubieCube } from './cubies.js';
-import { FACE_TURNS, isPhase2Turn } from './cube.js';
+import { FACE_TURNS } from './cube.js';
 import {
   getTwist, getFlip, getSlice,
   getCornerPerm, getUDEdgePerm, getSliceSorted,
@@ -13,7 +13,6 @@ import { PHASE2_MOVES } from './tables.js';
 import { getTables } from './tables-cache.js';
 
 const N_MOVES = 18;
-const PHASE2_SET = new Set(PHASE2_MOVES);
 
 function sameFace(m1, m2) {
   return (m1 / 3 | 0) === (m2 / 3 | 0);
