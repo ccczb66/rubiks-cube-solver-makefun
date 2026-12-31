@@ -16,7 +16,7 @@ Dependency-free pure JavaScript implementation of Kociemba's two-phase algorithm
 node main.mjs                          # solves solved cube (identity)
 node main.mjs cube.txt                 # from file
 node main.mjs UUUUUUUUURRR...          # direct string
-node main.mjs -m 16 -t 5000 cube.txt   # shorter solutions, more time
+node main.mjs -m 16 -t 5000 -v cube.txt   # shorter solutions, more time, verbose
 npm test                               # quick verification
 npm run test:full                      # 10 random scrambles
 ```
@@ -28,6 +28,9 @@ Search stats go to stderr; solution to stdout.
 Built for make.fun Rubik's Cube solver bounty.
 
 **Improvements in this version**:
+- Default maxLength raised to 20 and timeLimit to 5000ms for consistently shorter solutions
+- Added --verbose / -v flag that logs when better solutions are discovered during search
+- Minor search callback support for progress reporting
 - Persistent table cache so repeated solves are near-instant after the first run
 - Better CLI with options and direct string support
 - Cleaner error handling

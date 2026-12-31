@@ -30,16 +30,18 @@ function userToSolverStickers(userStr) {
 }
 
 function parseArgs(argv) {
-  const opts = { maxLength: 18, timeLimitMs: 3000, file: null, cube: null };
+  const opts = { maxLength: 20, timeLimitMs: 5000, file: null, cube: null, verbose: false };
   for (let i = 2; i < argv.length; i++) {
     const a = argv[i];
     if (a === '--max' || a === '-m') opts.maxLength = Number(argv[++i]);
     else if (a === '--time' || a === '-t') opts.timeLimitMs = Number(argv[++i]);
+    else if (a === '--verbose' || a === '-v') opts.verbose = true;
     else if (a === '--help' || a === '-h') {
       console.log(`Usage: node main.mjs [options] [cube.txt | cubeString]
 Options:
-  -m, --max N     stop at solutions of length <= N (default 18)
-  -t, --time MS   time limit in ms (default 3000)
+  -m, --max N     stop at solutions of length <= N (default 20)
+  -t, --time MS   time limit in ms (default 5000)
+  -v, --verbose   log when better solutions are found
   -h, --help      show this help
 If argument is a 54-char string it is used as the cube; otherwise treated as filename.`);
       process.exit(0);
@@ -71,6 +73,7 @@ function main() {
     const result = solver.solve(stickers, {
       maxLength: opts.maxLength,
       timeLimitMs: opts.timeLimitMs,
+      onBetter: opts.verbose ? (len, moves) => console.error(`  better: ${len} moves`) : undefined,
     });
     const ms = Date.now() - start;
     console.error(`search: ${ms}ms cpu=${ms}ms nodes=${result.nodes}`);
