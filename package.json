@@ -5,6 +5,7 @@
   "scripts": {
     "start": "node main.mjs",
     "test": "node test.mjs",
-    "test:full": "node test.mjs 10"
+    "test:full": "node test.mjs 10",
+    "prebuild": "node -e \"import {getTables} from './tables-cache.js'; getTables();\""
   }
 }

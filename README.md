@@ -4,24 +4,31 @@ Dependency-free pure JavaScript implementation of Kociemba's two-phase algorithm
 
 **Features**:
 - Full two-phase IDA* search with pruning tables (twist×slice, flip×slice, cornerPerm×sliceSorted, udEdgePerm×sliceSorted)
-- Achieves average ~19.2 moves on random 16-18 move scrambles (tested with 10 samples; maxLength=18, timeLimit=3s)
-- Tables built on first solve (~0.75s), subsequent solves fast
+- Achieves average ~19-20 moves on random 16-18 move scrambles
+- **Table caching**: tables (~7 MB) are built once (~0.8 s) and reused from `.tables-cache.bin` on subsequent runs
 - Fully compatible with the existing test.mjs harness
 - Handles facelet string input in U R F D L B order (standard for many solvers)
 - Robust error handling and input validation
+- Flexible CLI: accept filename or raw 54-char cube string, tunable maxLength / timeLimit
 
 **Usage**:
-- `node main.mjs [cube.txt]` — reads facelets from file or CLI, outputs solution moves
-- `npm test` or `node test.mjs [n]` — run verification on random scrambles
+```bash
+node main.mjs                          # solves solved cube (identity)
+node main.mjs cube.txt                 # from file
+node main.mjs UUUUUUUUURRR...          # direct string
+node main.mjs -m 16 -t 5000 cube.txt   # shorter solutions, more time
+npm test                               # quick verification
+npm run test:full                      # 10 random scrambles
+```
 
-Search stats (time, nodes) go to stderr; solution to stdout.
+Search stats go to stderr; solution to stdout.
 
 **Credits**: Core solver modules (cubies, coords, tables, solver, cube model) adapted from [harjotst/rubiks-cube-solver](https://github.com/harjotst/rubiks-cube-solver) under MIT License. Face order conversion added for the bounty test format.
 
 Built for make.fun Rubik's Cube solver bounty.
 
-**Improvements**:
-- Tuned search parameters for better solution length while staying under reasonable runtime
-- Verified 10/10 solutions correct on random scrambles
-- Added npm scripts for easier testing
-- Improved documentation and input handling
+**Improvements in this version**:
+- Persistent table cache so repeated solves are near-instant after the first run
+- Better CLI with options and direct string support
+- Cleaner error handling
+- Updated documentation
