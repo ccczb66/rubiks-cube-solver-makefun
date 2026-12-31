@@ -150,13 +150,14 @@ export class Solver {
    *                             at least one solution is always returned
    * @param options.shortDepth  cubes this close to solved are solved optimally first (default 5;
    *                             this quick search is not subject to the time limit)
+   * @param options.onBetter     optional callback (length, moves) when a better solution is found
    * @returns {{ moves: string[], length: number, phase1Length: number, phase2Length: number,
    *             optimal: boolean, nodes: number, elapsedMs: number, timedOut: boolean }}
    *          `moves` solve the cube exactly as it was given, even if it was
    *          held in a non-standard orientation.
    */
   solve(input, options = {}) {
-    const { maxLength = 22, timeLimitMs = 2000, shortDepth = 5 } = options;
+    const { maxLength = 22, timeLimitMs = 2000, shortDepth = 5, onBetter } = options;
     if (!(shortDepth >= 0 && shortDepth <= 8)) throw new Error('shortDepth must be between 0 and 8.');
     if (!(timeLimitMs >= 0)) throw new Error('timeLimitMs must be a non-negative number.');
     if (!(maxLength >= 0)) throw new Error('maxLength must be a non-negative number.');
@@ -272,6 +273,7 @@ export class Solver {
       if (best !== null && candidate.length >= best.length) return;
       best = candidate;
       bestPhase1 = depth1; // a merge only ever shortens the phase-2 part
+      if (onBetter) onBetter(best.length, best.map(m => FACE_TURNS[m]));
 
       if (best.length <= maxLength) stop = true;
     };
