@@ -18,6 +18,8 @@ function sameFace(m1, m2) {
   return (m1 / 3 | 0) === (m2 / 3 | 0);
 }
 
+const LETTER_TO_COLOR = { U: 4, R: 2, F: 1, D: 5, L: 0, B: 3 };
+
 export class Solver {
   constructor() {
     this.tables = getTables();
@@ -35,8 +37,8 @@ export class Solver {
       const internalFace = map[kf];
       for (let i = 0; i < 9; i++) {
         const ch = str[kf * 9 + i];
-        const color = 'URFDLB'.indexOf(ch);
-        if (color < 0) throw new Error(`Invalid sticker char '${ch}'`);
+        const color = LETTER_TO_COLOR[ch];
+        if (color === undefined) throw new Error(`Invalid sticker char '${ch}'`);
         stickers[internalFace * 9 + i] = color;
       }
     }
