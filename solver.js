@@ -6,7 +6,8 @@
  * Improvements:
  * - Higher node limits for reliability
  * - Opposite-face pruning to reduce branching
- * - Multi Phase-1 search to prefer shorter total solutions
+ * - Multi Phase-1 search with more candidates and deeper exploration for shorter total solutions
+ * - Early exit when a sufficiently short solution is found
  */
 import { CubieCube } from './cubies.js';
 import { FACE_TURNS } from './cube.js';
@@ -21,10 +22,6 @@ const N_MOVES = 18;
 
 // Face indices: 0=U, 1=R, 2=F, 3=D, 4=L, 5=B
 const OPPOSITE = [3, 4, 5, 0, 1, 2]; // opposite face index for each face
-
-function sameFace(m1, m2) {
-  return (m1 / 3 | 0) === (m2 / 3 | 0);
-}
 
 function faceOf(m) {
   return (m / 3) | 0;
@@ -100,10 +97,10 @@ export class Solver {
       t.prunFlipSlice[flip * 495 + slice]
     );
 
-    // Search a few extra depths for shorter overall solutions
-    for (let max = minBound; max <= Math.min(minBound + 3, 20); max++) {
+    // Search more extra depths and collect more candidates for shorter overall solutions
+    for (let max = minBound; max <= Math.min(minBound + 5, 22); max++) {
       const phase1Candidates = [];
-      this._collectPhase1(twist, flip, slice, max, -1, [], phase1Candidates, 8); // collect up to 8
+      this._collectPhase1(twist, flip, slice, max, -1, [], phase1Candidates, 24); // collect up to 24
 
       for (const phase1 of phase1Candidates) {
         const after1 = cc.clone();
@@ -117,7 +114,8 @@ export class Solver {
           }
         }
       }
-      if (best && bestLen <= max + 12) break; // good enough early exit
+      // Early exit if we have a very good solution
+      if (best && bestLen <= max + 10) break;
     }
 
     return best;
@@ -131,7 +129,7 @@ export class Solver {
       }
       return;
     }
-    if (this.nodes++ > 20_000_000) return;
+    if (this.nodes++ > 30_000_000) return;
 
     const t = this.tables;
     for (let m = 0; m < N_MOVES; m++) {
@@ -177,7 +175,7 @@ export class Solver {
 
   _searchP2(cp, ep, ss, bound, last, path) {
     if (bound === 0) return cp === 0 && ep === 0 && ss === 0;
-    if (this.nodes++ > 10_000_000) return false;
+    if (this.nodes++ > 15_000_000) return false;
 
     const t = this.tables;
     for (const m of PHASE2_MOVES) {
