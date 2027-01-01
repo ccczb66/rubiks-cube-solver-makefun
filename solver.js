@@ -3,8 +3,8 @@
  * Uses precomputed move and pruning tables from tables.js.
  * IDA* for both phases. Fully deterministic, integer only.
  *
- * Improvements (v3):
- * - More Phase-1 candidates (up to 40) and deeper search (minBound+5)
+ * Improvements (v4):
+ * - More Phase-1 candidates (up to 80) and deeper search (minBound+7)
  * - Tighter early exit for shorter overall solutions
  * - Move ordering retained for speed
  * - Higher node budgets still safe for typical scrambles
@@ -98,9 +98,9 @@ export class Solver {
     );
 
     // Search more depths and collect more Phase-1 candidates for shorter overall solutions
-    for (let max = minBound; max <= Math.min(minBound + 5, 20); max++) {
+    for (let max = minBound; max <= Math.min(minBound + 7, 22); max++) {
       const phase1Candidates = [];
-      this._collectPhase1(twist, flip, slice, max, -1, [], phase1Candidates, 40); // collect up to 40
+      this._collectPhase1(twist, flip, slice, max, -1, [], phase1Candidates, 80); // collect up to 80
 
       for (const phase1 of phase1Candidates) {
         const after1 = cc.clone();
@@ -114,7 +114,7 @@ export class Solver {
           }
         }
       }
-      if (best && bestLen <= max + 9) break; // tighter early exit for good solutions
+      if (best && bestLen <= max + 8) break; // tighter early exit for good solutions
     }
 
     return best;
