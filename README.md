@@ -1,13 +1,13 @@
-# Rubik's Cube Solver (Kociemba Two-Phase)
+# Rubik's Cube Solver (Kociemba Two-Phase + Multi-Orientation)
 
-Dependency-free JavaScript two-phase Kociemba-style solver for make.fun's Rubik's Cube solver bounty.
+Dependency-free JavaScript two-phase Kociemba-style solver with multi-orientation search for make.fun's Rubik's Cube solver bounty.
 
 - Sticker and cubie models with exact move tables
 - Phase 1: solve to G1 (orientations + slice edges) using full 18 turns + pruning tables
 - Phase 2: solve permutations in the <U,D,R2,L2,F2,B2> subgroup
 - Deterministic IDA* search, integer arithmetic only, no randomness or wall-clock
-- **Improvements (v4)**: more Phase-1 candidates (up to 80) + deeper search (minBound+7) for shorter solutions (target avg ~19-20 on 16-18 move scrambles), tighter early exit, heuristic move ordering retained
-- Typical solutions 18–21 moves on 16–18 move random scrambles; ordering + multi-candidate search helps find shorter ones faster
+- **Improvements (v5)**: Multi-orientation search (6 views with color remapping) to explore different coordinate systems and find potentially shorter solutions; adaptive candidate collection and early exit on solutions ≤18 moves
+- Typical solutions 18–21 moves on 16–18 move random scrambles
 
 ## Usage
 

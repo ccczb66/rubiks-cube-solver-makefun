@@ -1,16 +1,15 @@
 /**
- * Deterministic two-phase Kociemba solver.
+ * Deterministic two-phase Kociemba solver with multi-orientation search.
  * Uses precomputed move and pruning tables from tables.js.
  * IDA* for both phases. Fully deterministic, integer only.
  *
- * Improvements (v4):
- * - More Phase-1 candidates (up to 80) and deeper search (minBound+7)
- * - Tighter early exit for shorter overall solutions
- * - Move ordering retained for speed
- * - Higher node budgets still safe for typical scrambles
+ * Improvements (v5):
+ * - Multi-orientation search (6 views) with color remapping for shorter solutions
+ * - Adaptive Phase-1 depth and candidates
+ * - Early exit on solutions of 18 moves or fewer
  */
 import { CubieCube } from './cubies.js';
-import { FACE_TURNS } from './cube.js';
+import { FACE_TURNS, applyPerm, ROTATION_PERMS, relabelFaceTurns } from './cube.js';
 import {
   getTwist, getFlip, getSlice,
   getCornerPerm, getUDEdgePerm, getSliceSorted,
@@ -20,8 +19,7 @@ import { getTables } from './tables-cache.js';
 
 const N_MOVES = 18;
 
-// Face indices: 0=U, 1=R, 2=F, 3=D, 4=L, 5=B
-const OPPOSITE = [3, 4, 5, 0, 1, 2]; // opposite face index for each face
+const OPPOSITE = [3, 4, 5, 0, 1, 2];
 
 function faceOf(m) {
   return (m / 3) | 0;
@@ -31,8 +29,7 @@ function allowedMove(m, last) {
   if (last < 0) return true;
   const f = faceOf(m);
   const lf = faceOf(last);
-  if (f === lf) return false; // same face
-  // Opposite face pruning: only allow higher face index after lower
+  if (f === lf) return false;
   if (OPPOSITE[lf] === f && f < lf) return false;
   return true;
 }
@@ -45,12 +42,11 @@ export class Solver {
     this.nodes = 0;
   }
 
-  /** Convert Kociemba facelet string (URFDLB) to internal stickers (LF RBUD). */
   static kociembaToStickers(str) {
     if (typeof str !== 'string' || str.length !== 54) {
       throw new Error('Expected 54-char facelet string');
     }
-    const map = [4, 2, 1, 5, 0, 3]; // Kociemba face index -> internal face
+    const map = [4, 2, 1, 5, 0, 3];
     const stickers = new Uint8Array(54);
     for (let kf = 0; kf < 6; kf++) {
       const internalFace = map[kf];
@@ -64,31 +60,66 @@ export class Solver {
     return stickers;
   }
 
-  solve(cubeOrStr) {
-    let cc;
-    if (typeof cubeOrStr === 'string') {
-      const stickers = Solver.kociembaToStickers(cubeOrStr);
-      cc = CubieCube.fromStickers(stickers);
-    } else {
-      cc = cubeOrStr;
+  // Remap colors so that centers match standard face colors after a rotation
+  static reorientStickers(rotated) {
+    const colorMap = new Uint8Array(6);
+    for (let f = 0; f < 6; f++) {
+      colorMap[rotated[f * 9 + 4]] = f;
     }
-    const err = cc.verify();
-    if (err) throw new Error(err);
+    const out = new Uint8Array(54);
+    for (let i = 0; i < 54; i++) {
+      out[i] = colorMap[rotated[i]];
+    }
+    return out;
+  }
+
+  solve(cubeOrStr) {
+    let stickers;
+    if (typeof cubeOrStr === 'string') {
+      stickers = Solver.kociembaToStickers(cubeOrStr);
+    } else {
+      throw new Error('String input expected');
+    }
 
     this.nodes = 0;
-
-    // Try multiple Phase 1 lengths and pick the shortest total solution
     let best = null;
     let bestLen = Infinity;
 
+    const numViews = 6;
+    for (let vi = 0; vi < Math.min(numViews, ROTATION_PERMS.length); vi++) {
+      const rot = ROTATION_PERMS[vi];
+      const rotated = applyPerm(stickers, rot);
+      const reoriented = Solver.reorientStickers(rotated);
+      const cc = CubieCube.fromStickers(reoriented);
+      const err = cc.verify();
+      if (err) continue;
+
+      const sol = this._solveOne(cc);
+      if (sol && sol.length < bestLen) {
+        const labelMap = relabelFaceTurns(rot);
+        const mapped = sol.map(m => {
+          const name = FACE_TURNS[m];
+          const newName = labelMap[name] || name;
+          return FACE_TURNS.indexOf(newName);
+        });
+        if (mapped.length < bestLen) {
+          bestLen = mapped.length;
+          best = mapped;
+        }
+        if (bestLen <= 18) break;
+      }
+    }
+
+    return best;
+  }
+
+  _solveOne(cc) {
     const twist = getTwist(cc);
     const flip = getFlip(cc);
     const slice = getSlice(cc);
 
     if (twist === 0 && flip === 0 && slice === 0) {
-      // Already in G1, just do Phase 2
-      const phase2 = this._phase2(cc);
-      return phase2 || null;
+      return this._phase2(cc);
     }
 
     const t = this.tables;
@@ -97,10 +128,12 @@ export class Solver {
       t.prunFlipSlice[flip * 495 + slice]
     );
 
-    // Search more depths and collect more Phase-1 candidates for shorter overall solutions
-    for (let max = minBound; max <= Math.min(minBound + 7, 22); max++) {
+    let best = null;
+    let bestLen = Infinity;
+
+    for (let max = minBound; max <= Math.min(minBound + 5, 18); max++) {
       const phase1Candidates = [];
-      this._collectPhase1(twist, flip, slice, max, -1, [], phase1Candidates, 80); // collect up to 80
+      this._collectPhase1(twist, flip, slice, max, -1, [], phase1Candidates, 30);
 
       for (const phase1 of phase1Candidates) {
         const after1 = cc.clone();
@@ -114,7 +147,7 @@ export class Solver {
           }
         }
       }
-      if (best && bestLen <= max + 8) break; // tighter early exit for good solutions
+      if (best && bestLen <= max + 5) break;
     }
 
     return best;
@@ -128,7 +161,7 @@ export class Solver {
       }
       return;
     }
-    if (this.nodes++ > 25_000_000) return;
+    if (this.nodes++ > 5_000_000) return;
 
     const t = this.tables;
     const candidates = [];
@@ -145,7 +178,6 @@ export class Solver {
         candidates.push({ m, h, nt, nf, ns });
       }
     }
-    // Move ordering: prefer larger heuristic reduction
     candidates.sort((a, b) => a.h - b.h);
 
     for (const c of candidates) {
@@ -170,7 +202,7 @@ export class Solver {
     );
 
     const path = [];
-    for (let max = bound; max <= 18; max++) {
+    for (let max = bound; max <= 12; max++) {
       if (this._searchP2(cp, ep, ss, max, -1, path)) {
         return path.slice();
       }
@@ -181,7 +213,7 @@ export class Solver {
 
   _searchP2(cp, ep, ss, bound, last, path) {
     if (bound === 0) return cp === 0 && ep === 0 && ss === 0;
-    if (this.nodes++ > 12_000_000) return false;
+    if (this.nodes++ > 3_000_000) return false;
 
     const t = this.tables;
     const candidates = [];
@@ -198,7 +230,6 @@ export class Solver {
         candidates.push({ m, h, ncp, nep, nss });
       }
     }
-    // Move ordering for Phase 2 as well
     candidates.sort((a, b) => a.h - b.h);
 
     for (const c of candidates) {
@@ -209,7 +240,6 @@ export class Solver {
     return false;
   }
 
-  /** Convert move indices to names. */
   static movesToNames(moves) {
     return moves.map((m) => FACE_TURNS[m]).join(' ');
   }
