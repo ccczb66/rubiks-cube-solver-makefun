@@ -3,10 +3,11 @@
  * Uses precomputed move and pruning tables from tables.js.
  * IDA* for both phases. Fully deterministic, integer only.
  *
- * Improvements:
- * - Higher node limits for reliability
- * - Opposite-face pruning to reduce branching
- * - Multi Phase-1 search to prefer shorter total solutions
+ * Improvements (v2):
+ * - Move ordering: prefer moves that reduce the heuristic the most (faster, shorter solutions)
+ * - Higher node limits + opposite-face pruning retained
+ * - Multi Phase-1 candidate collection with early exit
+ * - Slightly higher Phase-1 candidate limit for better total length
  */
 import { CubieCube } from './cubies.js';
 import { FACE_TURNS } from './cube.js';
@@ -21,10 +22,6 @@ const N_MOVES = 18;
 
 // Face indices: 0=U, 1=R, 2=F, 3=D, 4=L, 5=B
 const OPPOSITE = [3, 4, 5, 0, 1, 2]; // opposite face index for each face
-
-function sameFace(m1, m2) {
-  return (m1 / 3 | 0) === (m2 / 3 | 0);
-}
 
 function faceOf(m) {
   return (m / 3) | 0;
@@ -103,7 +100,7 @@ export class Solver {
     // Search a few extra depths for shorter overall solutions
     for (let max = minBound; max <= Math.min(minBound + 3, 20); max++) {
       const phase1Candidates = [];
-      this._collectPhase1(twist, flip, slice, max, -1, [], phase1Candidates, 8); // collect up to 8
+      this._collectPhase1(twist, flip, slice, max, -1, [], phase1Candidates, 12); // collect up to 12
 
       for (const phase1 of phase1Candidates) {
         const after1 = cc.clone();
@@ -117,7 +114,7 @@ export class Solver {
           }
         }
       }
-      if (best && bestLen <= max + 12) break; // good enough early exit
+      if (best && bestLen <= max + 11) break; // slightly tighter early exit
     }
 
     return best;
@@ -131,9 +128,10 @@ export class Solver {
       }
       return;
     }
-    if (this.nodes++ > 20_000_000) return;
+    if (this.nodes++ > 25_000_000) return;
 
     const t = this.tables;
+    const candidates = [];
     for (let m = 0; m < N_MOVES; m++) {
       if (!allowedMove(m, last)) continue;
       const nt = t.twistMove[twist * N_MOVES + m];
@@ -144,11 +142,17 @@ export class Solver {
         t.prunFlipSlice[nf * 495 + ns]
       );
       if (h < bound) {
-        path.push(m);
-        this._collectPhase1(nt, nf, ns, bound - 1, m, path, results, limit);
-        path.pop();
-        if (results.length >= limit) return;
+        candidates.push({ m, h, nt, nf, ns });
       }
+    }
+    // Move ordering: prefer larger heuristic reduction
+    candidates.sort((a, b) => a.h - b.h);
+
+    for (const c of candidates) {
+      path.push(c.m);
+      this._collectPhase1(c.nt, c.nf, c.ns, bound - 1, c.m, path, results, limit);
+      path.pop();
+      if (results.length >= limit) return;
     }
   }
 
@@ -177,9 +181,10 @@ export class Solver {
 
   _searchP2(cp, ep, ss, bound, last, path) {
     if (bound === 0) return cp === 0 && ep === 0 && ss === 0;
-    if (this.nodes++ > 10_000_000) return false;
+    if (this.nodes++ > 12_000_000) return false;
 
     const t = this.tables;
+    const candidates = [];
     for (const m of PHASE2_MOVES) {
       if (!allowedMove(m, last)) continue;
       const ncp = t.cornerPermMove[cp * N_MOVES + m];
@@ -190,10 +195,16 @@ export class Solver {
         t.prunEdgeSlice[nep * 24 + nss]
       );
       if (h < bound) {
-        path.push(m);
-        if (this._searchP2(ncp, nep, nss, bound - 1, m, path)) return true;
-        path.pop();
+        candidates.push({ m, h, ncp, nep, nss });
       }
+    }
+    // Move ordering for Phase 2 as well
+    candidates.sort((a, b) => a.h - b.h);
+
+    for (const c of candidates) {
+      path.push(c.m);
+      if (this._searchP2(c.ncp, c.nep, c.nss, bound - 1, c.m, path)) return true;
+      path.pop();
     }
     return false;
   }
