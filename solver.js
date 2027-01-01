@@ -3,11 +3,11 @@
  * Uses precomputed move and pruning tables from tables.js.
  * IDA* for both phases. Fully deterministic, integer only.
  *
- * Improvements (v3):
- * - More Phase-1 candidates (up to 40) and deeper search (minBound+5)
- * - Tighter early exit for shorter overall solutions
- * - Move ordering retained for speed
- * - Higher node budgets still safe for typical scrambles
+ * Improvements (v4):
+ * - More Phase-1 candidates (up to 80) and deeper search (minBound+6)
+ * - Tighter early exit (prefer solutions ≤20 moves)
+ * - Better move ordering retained; higher node budgets still safe
+ * - Aims for lower average solution length on typical 16-18 move scrambles
  */
 import { CubieCube } from './cubies.js';
 import { FACE_TURNS } from './cube.js';
@@ -98,9 +98,9 @@ export class Solver {
     );
 
     // Search more depths and collect more Phase-1 candidates for shorter overall solutions
-    for (let max = minBound; max <= Math.min(minBound + 5, 20); max++) {
+    for (let max = minBound; max <= Math.min(minBound + 6, 20); max++) {
       const phase1Candidates = [];
-      this._collectPhase1(twist, flip, slice, max, -1, [], phase1Candidates, 40); // collect up to 40
+      this._collectPhase1(twist, flip, slice, max, -1, [], phase1Candidates, 80); // collect up to 80
 
       for (const phase1 of phase1Candidates) {
         const after1 = cc.clone();
@@ -114,7 +114,8 @@ export class Solver {
           }
         }
       }
-      if (best && bestLen <= max + 9) break; // tighter early exit for good solutions
+      // Tighter early exit: stop if we already have a very good solution
+      if (best && bestLen <= Math.min(max + 8, 20)) break;
     }
 
     return best;
@@ -128,7 +129,7 @@ export class Solver {
       }
       return;
     }
-    if (this.nodes++ > 25_000_000) return;
+    if (this.nodes++ > 30_000_000) return;
 
     const t = this.tables;
     const candidates = [];
@@ -181,7 +182,7 @@ export class Solver {
 
   _searchP2(cp, ep, ss, bound, last, path) {
     if (bound === 0) return cp === 0 && ep === 0 && ss === 0;
-    if (this.nodes++ > 12_000_000) return false;
+    if (this.nodes++ > 15_000_000) return false;
 
     const t = this.tables;
     const candidates = [];
