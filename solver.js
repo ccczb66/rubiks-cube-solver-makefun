@@ -3,10 +3,10 @@
  * Uses precomputed move and pruning tables from tables.js.
  * IDA* for both phases. Fully deterministic, integer only.
  *
- * Improvements (v7):
- * - Full 24-orientation search (all cube rotations with color remapping)
- * - Higher Phase-1 candidate limit (100) and node budgets
- * - Deeper Phase-1 search; earlier exit on solutions ≤18 moves
+ * Improvements (v8):
+ * - Orientations prioritized by Phase-1 lower bound (try promising ones first)
+ * - Phase-1 candidate limit raised to 150; slightly deeper search window
+ * - Full 24-orientation multi-view search with early exit on ≤18
  */
 import { CubieCube } from './cubies.js';
 import { FACE_TURNS, applyPerm, ROTATION_PERMS, relabelFaceTurns } from './cube.js';
@@ -84,15 +84,27 @@ export class Solver {
     let best = null;
     let bestLen = Infinity;
 
-    const numViews = 24;
-    for (let vi = 0; vi < Math.min(numViews, ROTATION_PERMS.length); vi++) {
+    // Score orientations by Phase-1 lower bound so promising ones are tried first
+    const scored = [];
+    for (let vi = 0; vi < Math.min(24, ROTATION_PERMS.length); vi++) {
       const rot = ROTATION_PERMS[vi];
       const rotated = applyPerm(stickers, rot);
       const reoriented = Solver.reorientStickers(rotated);
       const cc = CubieCube.fromStickers(reoriented);
-      const err = cc.verify();
-      if (err) continue;
+      if (cc.verify()) continue;
+      const twist = getTwist(cc);
+      const flip = getFlip(cc);
+      const slice = getSlice(cc);
+      const t = this.tables;
+      const bound = Math.max(
+        t.prunTwistSlice[twist * 495 + slice],
+        t.prunFlipSlice[flip * 495 + slice]
+      );
+      scored.push({ vi, rot, cc, bound });
+    }
+    scored.sort((a, b) => a.bound - b.bound);
 
+    for (const { rot, cc } of scored) {
       const sol = this._solveOne(cc);
       if (sol && sol.length < bestLen) {
         const labelMap = relabelFaceTurns(rot);
@@ -130,9 +142,9 @@ export class Solver {
     let best = null;
     let bestLen = Infinity;
 
-    for (let max = minBound; max <= Math.min(minBound + 6, 20); max++) {
+    for (let max = minBound; max <= Math.min(minBound + 7, 21); max++) {
       const phase1Candidates = [];
-      this._collectPhase1(twist, flip, slice, max, -1, [], phase1Candidates, 100);
+      this._collectPhase1(twist, flip, slice, max, -1, [], phase1Candidates, 150);
 
       for (const phase1 of phase1Candidates) {
         const after1 = cc.clone();
