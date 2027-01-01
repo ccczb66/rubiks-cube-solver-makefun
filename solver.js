@@ -3,11 +3,11 @@
  * Uses precomputed move and pruning tables from tables.js.
  * IDA* for both phases. Fully deterministic, integer only.
  *
- * Improvements (v2):
- * - Move ordering: prefer moves that reduce the heuristic the most (faster, shorter solutions)
- * - Higher node limits + opposite-face pruning retained
- * - Multi Phase-1 candidate collection with early exit
- * - Slightly higher Phase-1 candidate limit for better total length
+ * Improvements (v3):
+ * - More Phase-1 candidates (up to 40) and deeper search (minBound+5)
+ * - Tighter early exit for shorter overall solutions
+ * - Move ordering retained for speed
+ * - Higher node budgets still safe for typical scrambles
  */
 import { CubieCube } from './cubies.js';
 import { FACE_TURNS } from './cube.js';
@@ -97,10 +97,10 @@ export class Solver {
       t.prunFlipSlice[flip * 495 + slice]
     );
 
-    // Search a few extra depths for shorter overall solutions
-    for (let max = minBound; max <= Math.min(minBound + 3, 20); max++) {
+    // Search more depths and collect more Phase-1 candidates for shorter overall solutions
+    for (let max = minBound; max <= Math.min(minBound + 5, 20); max++) {
       const phase1Candidates = [];
-      this._collectPhase1(twist, flip, slice, max, -1, [], phase1Candidates, 12); // collect up to 12
+      this._collectPhase1(twist, flip, slice, max, -1, [], phase1Candidates, 40); // collect up to 40
 
       for (const phase1 of phase1Candidates) {
         const after1 = cc.clone();
@@ -114,7 +114,7 @@ export class Solver {
           }
         }
       }
-      if (best && bestLen <= max + 11) break; // slightly tighter early exit
+      if (best && bestLen <= max + 9) break; // tighter early exit for good solutions
     }
 
     return best;

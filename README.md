@@ -6,8 +6,8 @@ Dependency-free JavaScript two-phase Kociemba-style solver for make.fun's Rubik'
 - Phase 1: solve to G1 (orientations + slice edges) using full 18 turns + pruning tables
 - Phase 2: solve permutations in the <U,D,R2,L2,F2,B2> subgroup
 - Deterministic IDA* search, integer arithmetic only, no randomness or wall-clock
-- **Improvements (v2)**: heuristic-based move ordering (prefer largest reduction), opposite-face pruning, multi Phase-1 search for shorter solutions, higher node limits
-- Typical solutions 18–22 moves on 16–18 move random scrambles; ordering helps find them faster
+- **Improvements (v3)**: more Phase-1 candidates + deeper search for shorter solutions (avg ~20-21 on 16-18 move scrambles), tighter early exit, heuristic move ordering retained
+- Typical solutions 19–22 moves on 16–18 move random scrambles; ordering + multi-candidate search helps find shorter ones faster
 
 ## Usage
 
