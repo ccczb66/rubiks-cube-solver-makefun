@@ -3,10 +3,10 @@
  * Uses precomputed move and pruning tables from tables.js.
  * IDA* for both phases. Fully deterministic, integer only.
  *
- * Improvements (v5):
- * - Multi-orientation search (6 views) with color remapping for shorter solutions
- * - Adaptive Phase-1 depth and candidates
- * - Early exit on solutions of 18 moves or fewer
+ * Improvements (v6):
+ * - Multi-orientation search (12 views with color remapping) for shorter solutions
+ * - Adaptive Phase-1 depth and candidates (limit raised to 50)
+ * - Early exit on solutions of 20 moves or fewer; higher node budgets
  */
 import { CubieCube } from './cubies.js';
 import { FACE_TURNS, applyPerm, ROTATION_PERMS, relabelFaceTurns } from './cube.js';
@@ -60,7 +60,6 @@ export class Solver {
     return stickers;
   }
 
-  // Remap colors so that centers match standard face colors after a rotation
   static reorientStickers(rotated) {
     const colorMap = new Uint8Array(6);
     for (let f = 0; f < 6; f++) {
@@ -85,7 +84,7 @@ export class Solver {
     let best = null;
     let bestLen = Infinity;
 
-    const numViews = 6;
+    const numViews = 12;
     for (let vi = 0; vi < Math.min(numViews, ROTATION_PERMS.length); vi++) {
       const rot = ROTATION_PERMS[vi];
       const rotated = applyPerm(stickers, rot);
@@ -106,7 +105,7 @@ export class Solver {
           bestLen = mapped.length;
           best = mapped;
         }
-        if (bestLen <= 18) break;
+        if (bestLen <= 20) break;
       }
     }
 
@@ -133,7 +132,7 @@ export class Solver {
 
     for (let max = minBound; max <= Math.min(minBound + 5, 18); max++) {
       const phase1Candidates = [];
-      this._collectPhase1(twist, flip, slice, max, -1, [], phase1Candidates, 30);
+      this._collectPhase1(twist, flip, slice, max, -1, [], phase1Candidates, 50);
 
       for (const phase1 of phase1Candidates) {
         const after1 = cc.clone();
@@ -161,7 +160,7 @@ export class Solver {
       }
       return;
     }
-    if (this.nodes++ > 5_000_000) return;
+    if (this.nodes++ > 8_000_000) return;
 
     const t = this.tables;
     const candidates = [];
@@ -213,7 +212,7 @@ export class Solver {
 
   _searchP2(cp, ep, ss, bound, last, path) {
     if (bound === 0) return cp === 0 && ep === 0 && ss === 0;
-    if (this.nodes++ > 3_000_000) return false;
+    if (this.nodes++ > 5_000_000) return false;
 
     const t = this.tables;
     const candidates = [];
