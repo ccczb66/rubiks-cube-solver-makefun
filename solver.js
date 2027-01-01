@@ -2,6 +2,11 @@
  * Deterministic two-phase Kociemba solver.
  * Uses precomputed move and pruning tables from tables.js.
  * IDA* for both phases. Fully deterministic, integer only.
+ *
+ * Improvements:
+ * - Higher node limits for reliability
+ * - Opposite-face pruning to reduce branching
+ * - Multi Phase-1 search to prefer shorter total solutions
  */
 import { CubieCube } from './cubies.js';
 import { FACE_TURNS } from './cube.js';
@@ -14,8 +19,25 @@ import { getTables } from './tables-cache.js';
 
 const N_MOVES = 18;
 
+// Face indices: 0=U, 1=R, 2=F, 3=D, 4=L, 5=B
+const OPPOSITE = [3, 4, 5, 0, 1, 2]; // opposite face index for each face
+
 function sameFace(m1, m2) {
   return (m1 / 3 | 0) === (m2 / 3 | 0);
+}
+
+function faceOf(m) {
+  return (m / 3) | 0;
+}
+
+function allowedMove(m, last) {
+  if (last < 0) return true;
+  const f = faceOf(m);
+  const lf = faceOf(last);
+  if (f === lf) return false; // same face
+  // Opposite face pruning: only allow higher face index after lower
+  if (OPPOSITE[lf] === f && f < lf) return false;
+  return true;
 }
 
 const LETTER_TO_COLOR = { U: 4, R: 2, F: 1, D: 5, L: 0, B: 3 };
@@ -57,48 +79,63 @@ export class Solver {
     if (err) throw new Error(err);
 
     this.nodes = 0;
-    const phase1 = this._phase1(cc);
-    if (!phase1) return null;
 
-    const after1 = cc.clone();
-    for (const m of phase1) after1.move(m);
+    // Try multiple Phase 1 lengths and pick the shortest total solution
+    let best = null;
+    let bestLen = Infinity;
 
-    const phase2 = this._phase2(after1);
-    if (!phase2) return null;
+    const twist = getTwist(cc);
+    const flip = getFlip(cc);
+    const slice = getSlice(cc);
 
-    return [...phase1, ...phase2];
-  }
+    if (twist === 0 && flip === 0 && slice === 0) {
+      // Already in G1, just do Phase 2
+      const phase2 = this._phase2(cc);
+      return phase2 || null;
+    }
 
-  _phase1(start) {
     const t = this.tables;
-    let twist = getTwist(start);
-    let flip = getFlip(start);
-    let slice = getSlice(start);
-
-    if (twist === 0 && flip === 0 && slice === 0) return [];
-
-    const bound = Math.max(
+    const minBound = Math.max(
       t.prunTwistSlice[twist * 495 + slice],
       t.prunFlipSlice[flip * 495 + slice]
     );
 
-    const path = [];
-    for (let max = bound; max <= 20; max++) {
-      if (this._searchP1(twist, flip, slice, max, -1, path)) {
-        return path.slice();
+    // Search a few extra depths for shorter overall solutions
+    for (let max = minBound; max <= Math.min(minBound + 3, 20); max++) {
+      const phase1Candidates = [];
+      this._collectPhase1(twist, flip, slice, max, -1, [], phase1Candidates, 8); // collect up to 8
+
+      for (const phase1 of phase1Candidates) {
+        const after1 = cc.clone();
+        for (const m of phase1) after1.move(m);
+        const phase2 = this._phase2(after1);
+        if (phase2) {
+          const total = phase1.length + phase2.length;
+          if (total < bestLen) {
+            bestLen = total;
+            best = [...phase1, ...phase2];
+          }
+        }
       }
-      path.length = 0;
+      if (best && bestLen <= max + 12) break; // good enough early exit
     }
-    return null;
+
+    return best;
   }
 
-  _searchP1(twist, flip, slice, bound, last, path) {
-    if (bound === 0) return twist === 0 && flip === 0 && slice === 0;
-    if (this.nodes++ > 5_000_000) return false;
+  _collectPhase1(twist, flip, slice, bound, last, path, results, limit) {
+    if (results.length >= limit) return;
+    if (bound === 0) {
+      if (twist === 0 && flip === 0 && slice === 0) {
+        results.push(path.slice());
+      }
+      return;
+    }
+    if (this.nodes++ > 20_000_000) return;
 
     const t = this.tables;
     for (let m = 0; m < N_MOVES; m++) {
-      if (last >= 0 && sameFace(m, last)) continue;
+      if (!allowedMove(m, last)) continue;
       const nt = t.twistMove[twist * N_MOVES + m];
       const nf = t.flipMove[flip * N_MOVES + m];
       const ns = t.sliceMove[slice * N_MOVES + m];
@@ -108,11 +145,11 @@ export class Solver {
       );
       if (h < bound) {
         path.push(m);
-        if (this._searchP1(nt, nf, ns, bound - 1, m, path)) return true;
+        this._collectPhase1(nt, nf, ns, bound - 1, m, path, results, limit);
         path.pop();
+        if (results.length >= limit) return;
       }
     }
-    return false;
   }
 
   _phase2(start) {
@@ -140,11 +177,11 @@ export class Solver {
 
   _searchP2(cp, ep, ss, bound, last, path) {
     if (bound === 0) return cp === 0 && ep === 0 && ss === 0;
-    if (this.nodes++ > 2_000_000) return false;
+    if (this.nodes++ > 10_000_000) return false;
 
     const t = this.tables;
     for (const m of PHASE2_MOVES) {
-      if (last >= 0 && sameFace(m, last)) continue;
+      if (!allowedMove(m, last)) continue;
       const ncp = t.cornerPermMove[cp * N_MOVES + m];
       const nep = t.udEdgePermMove[ep * N_MOVES + m];
       const nss = t.sliceSortedMove[ss * N_MOVES + m];
