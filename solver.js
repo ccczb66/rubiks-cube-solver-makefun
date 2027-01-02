@@ -3,9 +3,9 @@
  * Uses precomputed move and pruning tables from tables.js.
  * IDA* for both phases. Fully deterministic, integer only.
  *
- * Improvements (v11):
+ * Improvements (v12):
  * - Optimized search: two-pass heuristic ordering without per-node array alloc/sort
- * - Higher effective node budgets (50M/40M) due to reduced overhead
+ * - Higher effective node budgets (70M/55M) due to reduced overhead
  * - Prefer exact-bound moves first for better IDA* efficiency
  * - Retained multi-orientation priority and early exit
  */
@@ -105,7 +105,7 @@ export class Solver {
     }
     scored.sort((a, b) => a.bound - b.bound);
 
-    for (const { rot, cc } of scored) {
+    for (const { rot, cc } of scored.slice(0, 12)) {
       const sol = this._solveOne(cc);
       if (sol && sol.length < bestLen) {
         const labelMap = relabelFaceTurns(rot);
@@ -145,7 +145,7 @@ export class Solver {
 
     for (let max = minBound; max <= Math.min(minBound + 12, 22); max++) {
       const phase1Candidates = [];
-      this._collectPhase1(twist, flip, slice, max, -1, [], phase1Candidates, 800);
+      this._collectPhase1(twist, flip, slice, max, -1, [], phase1Candidates, 1500);
 
       for (const phase1 of phase1Candidates) {
         const after1 = cc.clone();
@@ -173,7 +173,7 @@ export class Solver {
       }
       return;
     }
-    if (this.nodes++ > 50_000_000) return;
+    if (this.nodes++ > 70_000_000) return;
 
     const t = this.tables;
     // Two-pass: prefer moves that reduce heuristic exactly by 1, then others
@@ -222,7 +222,7 @@ export class Solver {
 
   _searchP2(cp, ep, ss, bound, last, path) {
     if (bound === 0) return cp === 0 && ep === 0 && ss === 0;
-    if (this.nodes++ > 40_000_000) return false;
+    if (this.nodes++ > 55_000_000) return false;
 
     const t = this.tables;
     for (let pass = 0; pass < 2; pass++) {
