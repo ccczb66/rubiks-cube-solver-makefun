@@ -3,10 +3,11 @@
  * Uses precomputed move and pruning tables from tables.js.
  * IDA* for both phases. Fully deterministic, integer only.
  *
- * Improvements (v8):
+ * Improvements (v9):
  * - Orientations prioritized by Phase-1 lower bound (try promising ones first)
- * - Phase-1 candidate limit raised to 150; slightly deeper search window
- * - Full 24-orientation multi-view search with early exit on ≤18
+ * - Phase-1 candidate limit raised to 400; deeper search window (+10)
+ * - Full 24-orientation multi-view search with early exit on ≤17
+ * - Better early pruning and more aggressive candidate collection for shorter solutions
  */
 import { CubieCube } from './cubies.js';
 import { FACE_TURNS, applyPerm, ROTATION_PERMS, relabelFaceTurns } from './cube.js';
@@ -117,7 +118,7 @@ export class Solver {
           bestLen = mapped.length;
           best = mapped;
         }
-        if (bestLen <= 18) break;
+        if (bestLen <= 17) break;
       }
     }
 
@@ -142,9 +143,9 @@ export class Solver {
     let best = null;
     let bestLen = Infinity;
 
-    for (let max = minBound; max <= Math.min(minBound + 7, 21); max++) {
+    for (let max = minBound; max <= Math.min(minBound + 10, 22); max++) {
       const phase1Candidates = [];
-      this._collectPhase1(twist, flip, slice, max, -1, [], phase1Candidates, 150);
+      this._collectPhase1(twist, flip, slice, max, -1, [], phase1Candidates, 400);
 
       for (const phase1 of phase1Candidates) {
         const after1 = cc.clone();
@@ -172,7 +173,7 @@ export class Solver {
       }
       return;
     }
-    if (this.nodes++ > 15_000_000) return;
+    if (this.nodes++ > 20_000_000) return;
 
     const t = this.tables;
     const candidates = [];
@@ -224,7 +225,7 @@ export class Solver {
 
   _searchP2(cp, ep, ss, bound, last, path) {
     if (bound === 0) return cp === 0 && ep === 0 && ss === 0;
-    if (this.nodes++ > 10_000_000) return false;
+    if (this.nodes++ > 15_000_000) return false;
 
     const t = this.tables;
     const candidates = [];
