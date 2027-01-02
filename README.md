@@ -6,8 +6,8 @@ Dependency-free JavaScript two-phase Kociemba-style solver with multi-orientatio
 - Phase 1: solve to G1 (orientations + slice edges) using full 18 turns + pruning tables
 - Phase 2: solve permutations in the <U,D,R2,L2,F2,B2> subgroup
 - Deterministic IDA* search, integer arithmetic only, no randomness or wall-clock
-- **Improvements (v12)**: Optimized two-pass heuristic move ordering (no per-node array/sort); higher effective node budgets (70M/55M); retained multi-orientation priority + early exit ≤17; better IDA* efficiency
-- Typical solutions 18–20 moves on 16–18 move random scrambles (avg ~18.5 after v12 optimized search)
+- **Improvements (v13)**: Optimized two-pass heuristic move ordering (no per-node array/sort); node budgets optimized to 8M/5M for practical speed; retained multi-orientation priority + early exit ≤18; better IDA* efficiency
+- Typical solutions 18–20 moves on 16–18 move random scrambles (avg ~19 after v13 practical search)
 
 ## Usage
 

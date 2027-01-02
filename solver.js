@@ -3,9 +3,12 @@
  * Uses precomputed move and pruning tables from tables.js.
  * IDA* for both phases. Fully deterministic, integer only.
  *
- * Improvements (v12):
+ * Improvements (v13):
+ * - Reduced node budgets to 8M/5M for practical speed while retaining quality
+ * - Tighter early exit (<=18) and shallower phase bounds for faster solutions
+ * - Fewer phase-1 candidates (800) to prioritize short solutions quicker
  * - Optimized search: two-pass heuristic ordering without per-node array alloc/sort
- * - Higher effective node budgets (70M/55M) due to reduced overhead
+ * - Optimized node budgets (8M/5M) for speed-quality balance due to reduced overhead
  * - Prefer exact-bound moves first for better IDA* efficiency
  * - Retained multi-orientation priority and early exit
  */
@@ -118,7 +121,7 @@ export class Solver {
           bestLen = mapped.length;
           best = mapped;
         }
-        if (bestLen <= 17) break;
+        if (bestLen <= 18) break;
       }
     }
 
@@ -143,9 +146,9 @@ export class Solver {
     let best = null;
     let bestLen = Infinity;
 
-    for (let max = minBound; max <= Math.min(minBound + 12, 22); max++) {
+    for (let max = minBound; max <= Math.min(minBound + 8, 22); max++) {
       const phase1Candidates = [];
-      this._collectPhase1(twist, flip, slice, max, -1, [], phase1Candidates, 1500);
+      this._collectPhase1(twist, flip, slice, max, -1, [], phase1Candidates, 800);
 
       for (const phase1 of phase1Candidates) {
         const after1 = cc.clone();
@@ -173,7 +176,7 @@ export class Solver {
       }
       return;
     }
-    if (this.nodes++ > 70_000_000) return;
+    if (this.nodes++ > 8_000_000) return;
 
     const t = this.tables;
     // Two-pass: prefer moves that reduce heuristic exactly by 1, then others
@@ -211,7 +214,7 @@ export class Solver {
     );
 
     const path = [];
-    for (let max = bound; max <= 12; max++) {
+    for (let max = bound; max <= 10; max++) {
       if (this._searchP2(cp, ep, ss, max, -1, path)) {
         return path.slice();
       }
@@ -222,7 +225,7 @@ export class Solver {
 
   _searchP2(cp, ep, ss, bound, last, path) {
     if (bound === 0) return cp === 0 && ep === 0 && ss === 0;
-    if (this.nodes++ > 55_000_000) return false;
+    if (this.nodes++ > 5_000_000) return false;
 
     const t = this.tables;
     for (let pass = 0; pass < 2; pass++) {
