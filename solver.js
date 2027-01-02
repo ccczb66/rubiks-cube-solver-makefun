@@ -5,8 +5,9 @@
  *
  * Improvements (v10):
  * - Orientations prioritized by Phase-1 lower bound (try promising ones first)
- * - Phase-1 candidate limit raised to 500; earlier exit on good solutions
+ * - Phase-1 candidate limit raised to 800; deeper search window (+12)
  * - Full 24-orientation multi-view search with early exit on ≤17
+ * - Higher node budgets (40M/30M) for better solutions on hard cases
  * - Better early pruning and more aggressive candidate collection for shorter solutions
  */
 import { CubieCube } from './cubies.js';
@@ -118,7 +119,7 @@ export class Solver {
           bestLen = mapped.length;
           best = mapped;
         }
-        if (bestLen <= 18) break; // v10: earlier exit for good solutions
+        if (bestLen <= 17) break;
       }
     }
 
@@ -143,9 +144,9 @@ export class Solver {
     let best = null;
     let bestLen = Infinity;
 
-    for (let max = minBound; max <= Math.min(minBound + 10, 22); max++) {
+    for (let max = minBound; max <= Math.min(minBound + 12, 22); max++) {
       const phase1Candidates = [];
-      this._collectPhase1(twist, flip, slice, max, -1, [], phase1Candidates, 500); // v10: slightly more candidates
+      this._collectPhase1(twist, flip, slice, max, -1, [], phase1Candidates, 800);
 
       for (const phase1 of phase1Candidates) {
         const after1 = cc.clone();
@@ -173,7 +174,7 @@ export class Solver {
       }
       return;
     }
-    if (this.nodes++ > 20_000_000) return;
+    if (this.nodes++ > 40_000_000) return;
 
     const t = this.tables;
     const candidates = [];
@@ -225,7 +226,7 @@ export class Solver {
 
   _searchP2(cp, ep, ss, bound, last, path) {
     if (bound === 0) return cp === 0 && ep === 0 && ss === 0;
-    if (this.nodes++ > 15_000_000) return false;
+    if (this.nodes++ > 30_000_000) return false;
 
     const t = this.tables;
     const candidates = [];
