@@ -3,9 +3,9 @@
  * Uses precomputed move and pruning tables from tables.js.
  * IDA* for both phases. Fully deterministic, integer only.
  *
- * Improvements (v9):
+ * Improvements (v10):
  * - Orientations prioritized by Phase-1 lower bound (try promising ones first)
- * - Phase-1 candidate limit raised to 400; deeper search window (+10)
+ * - Phase-1 candidate limit raised to 500; earlier exit on good solutions
  * - Full 24-orientation multi-view search with early exit on ≤17
  * - Better early pruning and more aggressive candidate collection for shorter solutions
  */
@@ -118,7 +118,7 @@ export class Solver {
           bestLen = mapped.length;
           best = mapped;
         }
-        if (bestLen <= 17) break;
+        if (bestLen <= 18) break; // v10: earlier exit for good solutions
       }
     }
 
@@ -145,7 +145,7 @@ export class Solver {
 
     for (let max = minBound; max <= Math.min(minBound + 10, 22); max++) {
       const phase1Candidates = [];
-      this._collectPhase1(twist, flip, slice, max, -1, [], phase1Candidates, 400);
+      this._collectPhase1(twist, flip, slice, max, -1, [], phase1Candidates, 500); // v10: slightly more candidates
 
       for (const phase1 of phase1Candidates) {
         const after1 = cc.clone();
